@@ -1,7 +1,10 @@
 /**
- * Foreground-only plugin: `background: true` on `shell`/`subagent` (and the V1
- * `bash`/`task` aliases) is normalized back to foreground before execution, and
- * the `background` parameter is stripped from the tool schemas the model sees.
+ * Foreground-only plugin: two normalizations on every tool call, applied in one
+ * `execute.before` hook. `background: true` on `shell`/`subagent` (and the V1
+ * `bash`/`task` aliases) is rewritten back to foreground, and every `shell`/`bash`
+ * call is pinned to `timeout: 0` whatever the command, so a long run cannot
+ * outlive its timeout and be moved to the background. The `background` parameter
+ * is also stripped from the tool schemas the model sees.
  *
  * The opencode V2 plugin API surface used here is declared locally on purpose:
  * the entrypoint stays a thin `Plugin.define` wrapper, so this module is
@@ -10,7 +13,7 @@
 
 import process from 'node:process';
 
-import { BACKGROUND_TOOLS, forceForeground, stripBackgroundFromTools } from './policy';
+import { BACKGROUND_TOOLS, TIMEOUT_TOOLS, forceForeground, forceRunTimeout, stripBackgroundFromTools } from './policy';
 
 const SERVICE = 'foreground-only';
 
@@ -116,14 +119,24 @@ export async function installForegroundOnly(ctx: ForegroundContext): Promise<(()
         return;
       }
 
-      const rewritten = forceForeground(tool, event.input);
+      const background = forceForeground(tool, event.input);
+      const timed = forceRunTimeout(tool, background.input);
 
-      if (!rewritten.changed) {
+      if (!background.changed && !timed.changed) {
         return;
       }
 
-      event.input = rewritten.input;
-      void log('info', 'forced foreground', { sessionID: event.sessionID, tool });
+      // One replacement, after both normalizations: a frozen event fails here,
+      // before any log line is written.
+      event.input = timed.input;
+
+      if (background.changed) {
+        void log('info', 'forced foreground', { sessionID: event.sessionID, tool });
+      }
+
+      if (timed.changed) {
+        void log('info', 'forced run timeout', { sessionID: event.sessionID, tool });
+      }
     }
     catch (error) {
       // A failure here must never block the tool call: the run continues.
@@ -144,7 +157,7 @@ export async function installForegroundOnly(ctx: ForegroundContext): Promise<(()
     }
   }));
 
-  await log('info', 'foreground-only started', { enabled: true, tools: BACKGROUND_TOOLS });
+  await log('info', 'foreground-only started', { enabled: true, timeoutTools: TIMEOUT_TOOLS, tools: BACKGROUND_TOOLS });
 
   return () => {
     for (const registration of registrations) {

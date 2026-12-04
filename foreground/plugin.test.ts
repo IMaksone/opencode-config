@@ -99,7 +99,7 @@ describe('installForegroundOnly', () => {
     const event = { input: { background: true, command: 'pnpm build' }, sessionID: 'ses_1', tool: 'shell' };
     await toolHooks.get('execute.before')?.(event);
 
-    expect(event.input).toEqual({ background: false, command: 'pnpm build' });
+    expect(event.input).toEqual({ background: false, command: 'pnpm build', timeout: 0 });
     expect(messageOf(logCalls, 'forced foreground')).toMatchObject({
       extra: { sessionID: 'ses_1', tool: 'shell' },
       level: 'info',
@@ -134,10 +134,89 @@ describe('installForegroundOnly', () => {
       await toolHooks.get('execute.before')?.(event);
     }
 
-    expect(foreground.input).toEqual({ background: false, command: 'ls' });
+    expect(foreground.input).toEqual({ background: false, command: 'ls', timeout: 0 });
     expect(foreign.input).toEqual({ background: true, filePath: 'README.md' });
     expect(malformed.input).toBe('raw');
     expect(messageOf(logCalls, 'forced foreground')).toBeUndefined();
+  });
+
+  it('forces timeout: 0 on a shell call and logs forced run timeout once', async () => {
+    const { ctx, logCalls, toolHooks } = createContext();
+    await installForegroundOnly(ctx);
+
+    const input = { command: 'pnpm build' };
+    const event = { input, sessionID: 'ses_1', tool: 'shell' };
+
+    await toolHooks.get('execute.before')?.(event);
+
+    expect(event.input).toEqual({ command: 'pnpm build', timeout: 0 });
+    expect(event.input).not.toBe(input);
+    expect(input).toEqual({ command: 'pnpm build' });
+    expect(logCalls.filter(call => call.message === 'forced run timeout')).toEqual([
+      expect.objectContaining({ extra: { sessionID: 'ses_1', tool: 'shell' }, level: 'info', service: 'foreground-only' }),
+    ]);
+    expect(messageOf(logCalls, 'forced foreground')).toBeUndefined();
+    expect(messageOf(logCalls, 'hook failed')).toBeUndefined();
+  });
+
+  it('replaces a finite timeout', async () => {
+    const { ctx, logCalls, toolHooks } = createContext();
+    await installForegroundOnly(ctx);
+
+    const event = { input: { command: 'pnpm test', timeout: 120000 }, sessionID: 'ses_1', tool: 'shell' };
+
+    await toolHooks.get('execute.before')?.(event);
+
+    expect(event.input).toEqual({ command: 'pnpm test', timeout: 0 });
+    expect(logCalls.filter(call => call.message === 'forced run timeout')).toHaveLength(1);
+  });
+
+  it('composes both normalizations on one background call', async () => {
+    const { ctx, logCalls, toolHooks } = createContext();
+    await installForegroundOnly(ctx);
+
+    const event = { input: { background: true, command: 'pnpm build' }, sessionID: 'ses_1', tool: 'shell' };
+
+    await toolHooks.get('execute.before')?.(event);
+
+    expect(event.input).toEqual({ background: false, command: 'pnpm build', timeout: 0 });
+    expect(logCalls.filter(call => call.message === 'forced foreground')).toHaveLength(1);
+    expect(logCalls.filter(call => call.message === 'forced run timeout')).toHaveLength(1);
+    expect(messageOf(logCalls, 'hook failed')).toBeUndefined();
+  });
+
+  it('keeps the input reference for a call that already carries timeout: 0', async () => {
+    const { ctx, logCalls, toolHooks } = createContext();
+    await installForegroundOnly(ctx);
+
+    const input = { command: 'pnpm test', timeout: 0 };
+    const event = { input, sessionID: 'ses_1', tool: 'shell' };
+
+    await toolHooks.get('execute.before')?.(event);
+
+    expect(event.input).toBe(input);
+    expect(messageOf(logCalls, 'forced foreground')).toBeUndefined();
+    expect(messageOf(logCalls, 'forced run timeout')).toBeUndefined();
+  });
+
+  it('applies the timeout rewrite to the bash alias only', async () => {
+    const { ctx, logCalls, toolHooks } = createContext();
+    await installForegroundOnly(ctx);
+
+    const bash = { input: { command: 'ls', timeout: 60000 }, sessionID: 'ses_1', tool: 'bash' };
+    const subagent = { input: { subagent_type: 'coder', timeout: 60000 }, sessionID: 'ses_1', tool: 'subagent' };
+    const task = { input: { subagent_type: 'coder', timeout: 60000 }, sessionID: 'ses_1', tool: 'task' };
+    const edit = { input: { filePath: 'README.md', timeout: 60000 }, sessionID: 'ses_1', tool: 'edit' };
+
+    for (const event of [bash, subagent, task, edit]) {
+      await toolHooks.get('execute.before')?.(event);
+    }
+
+    expect(bash.input).toEqual({ command: 'ls', timeout: 0 });
+    expect(subagent.input).toEqual({ subagent_type: 'coder', timeout: 60000 });
+    expect(task.input).toEqual({ subagent_type: 'coder', timeout: 60000 });
+    expect(edit.input).toEqual({ filePath: 'README.md', timeout: 60000 });
+    expect(logCalls.filter(call => call.message === 'forced run timeout')).toHaveLength(1);
   });
 
   it('strips background from the background tool schemas in the context hook', async () => {
@@ -189,8 +268,7 @@ describe('installForegroundOnly', () => {
     });
   });
 
-  it('logs one started line with the guarded tools', async () => {
-    const { ctx, logCalls } = createContext();
+  it('logs one started line with the guarded tools', async () => {    const { ctx, logCalls } = createContext();
 
     await installForegroundOnly(ctx);
 
@@ -198,7 +276,11 @@ describe('installForegroundOnly', () => {
 
     expect(started).toHaveLength(1);
     expect(started[0]).toMatchObject({
-      extra: { enabled: true, tools: ['shell', 'bash', 'subagent', 'task'] },
+      extra: {
+        enabled: true,
+        timeoutTools: ['shell', 'bash'],
+        tools: ['shell', 'bash', 'subagent', 'task'],
+      },
       level: 'info',
       service: 'foreground-only',
     });
