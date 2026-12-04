@@ -171,6 +171,16 @@ Reaction:
 
 While `tdd` runs, its own child sessions keep it alive: activity of a child refreshes the parent. Only a genuinely silent session is aborted.
 
+### Synchronous dispatch
+
+A local plugin (`.opencode/plugins/subagent-sync.ts`) makes every dispatch synchronous: the `subagent` tool call returns only when the child has gone idle, and its result carries the child's report between `[subagent ses_… report]` and `[end of report]`. Treat that frame as the child's report and continue the flow in the same turn — do not end the turn after a dispatch and do not ask the user whether to go on.
+
+- A result without the frame means the wait was given up: do not poll the child and do not re-dispatch. The report arrives later as a `<subagent>` message.
+- The platform may also post the same report as a `<subagent>` message right after the result. It is a duplicate, not a new event: process it once.
+- A frame headed `[subagent ses_… report: interrupted]` means the child was aborted (watchdog or user) — apply “Watchdog and restart”. A `failed` outcome is a child that returned `BLOCKED` or failed its own checks: read the report, do not restart blindly.
+
+Every `shell`/`bash` call is foreground too (`.opencode/plugins/foreground-only.ts` pins `timeout: 0`): a long command blocks the calling session until it finishes, and its result always comes back in the same call.
+
 ## Output
 
 `DONE` or `BLOCKED` with a short summary of the contract, the tasks processed, the red/green results, and the exact commands run. The successful close-out report also ends with the «Предлагаемое описание MR» block (section 6). Answer the user in Russian.
