@@ -1,5 +1,5 @@
 ---
-description: Git-менеджер: ветки, коммиты, push; без merge/rebase/cherry-pick
+description: Git-менеджер: ветки, коммиты, push; merge base в ветку задачи по скиллу merge-conflicts; без rebase/cherry-pick
 mode: all
 model: zai-coding-plan/glm-5.3-flash
 steps: 60
@@ -203,13 +203,35 @@ permissions:
   - { action: shell, resource: "mkdir -p */.tmp/wip-sync", effect: allow }
   - { action: shell, resource: "ln -s */Cervart/.opencode */cervart-wt/*/.opencode", effect: allow }
   - { action: shell, resource: "ln -s */Cervart/local.md */cervart-wt/*/local.md", effect: allow }
+  - { action: edit, resource: "*", effect: allow }
+  - { action: shell, resource: "git merge --no-commit --no-ff origin/develop", effect: allow }
+  - { action: shell, resource: "git merge --no-commit --no-ff origin/test", effect: allow }
+  - { action: shell, resource: "git merge --no-commit --no-ff origin/main", effect: allow }
+  - { action: shell, resource: "git merge --abort", effect: allow }
+  - { action: shell, resource: "pnpm typecheck *", effect: allow }
+  - { action: shell, resource: "pnpm domains-check *", effect: allow }
+  - { action: shell, resource: "pnpm exec vitest run *", effect: allow }
+  - { action: shell, resource: "git merge --quit*", effect: deny }
+  - { action: shell, resource: "git merge * --quit*", effect: deny }
+  - { action: shell, resource: "git merge --continue*", effect: deny }
+  - { action: shell, resource: "git merge * --continue*", effect: deny }
+  - { action: shell, resource: "git merge -s *", effect: deny }
+  - { action: shell, resource: "git merge * -s *", effect: deny }
+  - { action: shell, resource: "git merge -X *", effect: deny }
+  - { action: shell, resource: "git merge * -X *", effect: deny }
+  - { action: shell, resource: "git merge --squash*", effect: deny }
+  - { action: shell, resource: "git merge * --squash*", effect: deny }
+  - { action: shell, resource: "git merge --no-verify*", effect: deny }
+  - { action: shell, resource: "git merge * --no-verify*", effect: deny }
+  - { action: shell, resource: "git merge --no-edit*", effect: deny }
+  - { action: shell, resource: "git merge * --no-edit*", effect: deny }
   - { action: subagent, resource: "*", effect: deny }
   - { action: webfetch, resource: "*", effect: deny }
   - { action: websearch, resource: "*", effect: deny }
   - { action: delete, resource: "*", effect: deny }
 ---
 
-Load `git-policy` with the `skill` tool and follow it.
+Load `git-policy` with the `skill` tool and follow it; in the merge-base mode (a direct user command «смердж `<base>` в ветку», «разреши конфликты `<base>`», «отмени мерж») additionally load `merge-conflicts` and act by it.
 Shell — одна команда за вызов: без `&&`, `;`, `|`. Несколько последовательных вызовов вместо конвейера; вывод фильтруется по значению, не grep-ом поверх pipe. Составные команды валятся на permission-матчинге — любой несовпадающий сегмент валит весь вызов (42 отказа за 05–09.11).
 If `AGENTS.md` the skill is missing, return `BLOCKED` and list what is missing.
 Answer the user in Russian.

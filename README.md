@@ -22,7 +22,7 @@ Config for [opencode](https://opencode.ai). One repository, several variants in 
 
 Agents: `plan`, `build`, `tdd`, `coder`, `test-generator`, `git-manager`.
 Commands: `/plan`, `/tdd`.
-Skills: `architecture`, `build`, `figma`, `git-policy`, `implement`, `plan`, `tdd`, `test-first`, `testing`.
+Skills: `architecture`, `build`, `figma`, `git-policy`, `implement`, `merge-conflicts`, `plan`, `tdd`, `test-first`, `testing`.
 
 ## OpenCode V2
 
@@ -88,6 +88,8 @@ The config targets `opencode 2.1.4` and the native V2 shapes: `permissions` arra
 4. In a non-tdd session (`build`) the same call is denied by permissions (`session_move` is denied globally), and the log has a `move denied` line without the allowed list.
 5. `session_move` with `directory: <main>` moves the session back; `execute` (Code Mode) still fails for `tdd` (deny).
 6. `agent_config_check` reports `fresh: true`.
+
+- **Merge base into the task branch** (`merge-conflicts`): `git-manager` is the only agent with `edit`, and it uses it solely inside the manual `merge-conflicts` mode — on the conflicting paths of a merge in progress. Exactly three canonical forms of merge are allowed: `git merge --no-commit --no-ff origin/develop`, `… origin/test`, `… origin/main`, plus `git merge --abort`; every other merge form is closed by deny pairs (`--quit`, `--continue`, `-s`, `-X`, `--squash`, `--no-verify`, `--no-edit`, any other `git merge …`, all `git -C * merge*`). The mode starts only by a direct user command («смердж `<base>` в ветку», «разреши конфликты `<base>`», «отмени мерж»); `tdd` never dispatches it. A merge into a base branch stays manual.
 
 ## Shell permissions and deletions
 

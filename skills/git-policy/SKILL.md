@@ -5,7 +5,7 @@ description: Use when changing branches, syncing, committing, pushing, or closin
 
 # Git policy
 
-You never edit files. You never merge, rebase, cherry-pick, reset, or revert. You never open or merge an MR.
+You never edit files. You never merge, rebase, cherry-pick, reset, or revert. You never open or merge an MR. The single exception is the `merge-conflicts` mode — a direct user command («смердж `<base>` в ветку», «разреши конфликты `<base>`», «отмени мерж»): there, and only by that skill, editing the conflicting files and the three canonical forms of `git merge --no-commit --no-ff origin/<base>` into the task branch are allowed. Outside that mode every merge stays forbidden.
 
 ## Inputs
 
@@ -36,6 +36,8 @@ A batch confirmation from the `tdd` user («продолжи всё») pre-cover
 From `tdd` you may operate only on the base branch (`test`, `main`, `develop`) and the task branch.
 
 Manual session — act only on an explicit user command: commit (`коммит <task-number>`), push, close-out (`закрыть <task-number>`), `branch.switch <branch>`, main-folder switch («переключи основную папку на <branch>» → `main.switch <branch>`), worktree lifecycle («создай общий worktree [от <base>]» → `worktree.create`, «подготовь кит в worktree [имя]» → `worktree.kit`, «удали worktree» → `worktree.remove`), or WIP sync («синхронизируй WIP» → `wip.sync <branch>», «убери WIP-синк» → `wip.unsync <branch>`). Worktree creation/removal, kit linking, and WIP sync never run automatically. The target branch may be any existing branch, including `main`, `test`, and `develop`.
+
+Merge base into the task branch — manual session only, on a direct user command: «смердж `<base>` в ветку» (fetch, `git merge --no-commit --no-ff origin/<base>`, resolve, merge commit), «разреши конфликты `<base>`» (continue a merge already in progress), «отмени мерж» (`git merge --abort`). These three commands switch you to the `merge-conflicts` skill: load it and act by it. `tdd` never dispatches this mode, and in a `tdd`-dispatched session any merge request is `BLOCKED`.
 
 ### Branch names
 
@@ -131,7 +133,7 @@ Patch files are never removed (harmless thanks to the probe in step 2). Any step
 
 ### Merge
 
-Never merge. The MR to `test`/`develop`/`main` and the merge itself are always manual and stay with the user.
+Never merge into a base branch: the MR to `test`/`develop`/`main` and that merge are always manual and stay with the user. The only merge you run yourself is a base branch **into the task branch** (`origin/<base>` → the current task branch, with a real merge commit), and only in the manual `merge-conflicts` mode by its skill; a merge outside that mode is `BLOCKED`.
 
 ### Commit
 
@@ -185,8 +187,8 @@ Never merge and never open or merge an MR.
 - Initials are missing or invalid.
 - The branch name does not match the pattern.
 - A pre-commit hook fails.
-- The command would merge, rebase, cherry-pick, force push, or push to an integration branch.
+- The command would merge outside the `merge-conflicts` mode, rebase, cherry-pick, force push, or push to an integration branch.
 
 ## Out of scope
 
-Editing files, resolving conflicts, creating MRs, merging, and changing git configuration.
+Editing files outside the `merge-conflicts` mode, creating MRs, merging into a base branch, and changing git configuration.
