@@ -17,6 +17,9 @@ permissions:
     resource: "src/*.test.tsx"
     effect: allow
   - action: edit
+    resource: "src/*.integration.test.tsx"
+    effect: allow
+  - action: edit
     resource: "src/*.testHelpers.ts"
     effect: allow
   - action: edit
