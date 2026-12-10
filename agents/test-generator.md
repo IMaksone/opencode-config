@@ -28,6 +28,9 @@ permissions:
   - action: edit
     resource: "src/shared/api/testing/*"
     effect: allow
+  - action: edit
+    resource: "src/app/testing/*"
+    effect: allow
   - action: shell
     resource: "*"
     effect: deny
